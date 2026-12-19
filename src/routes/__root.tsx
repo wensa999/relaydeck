@@ -34,7 +34,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider attribute="class" defaultTheme="light" enableSystem storageKey="meoo-theme">
+      <ThemeProvider attribute="class" forcedTheme="dark" defaultTheme="dark" storageKey="meoo-theme">
         <Outlet />
         <Toaster />
       </ThemeProvider>

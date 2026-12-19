@@ -1,88 +1,80 @@
-import {
-  Bot,
-  FileUp,
-  ImagePlus,
-  MousePointerClick,
-  Sparkles,
-  type LucideIcon,
-} from "lucide-react";
+import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { Play, RotateCcw, Sparkles } from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { OverviewPanel } from "@/components/panels/OverviewPanel";
+import { EndpointsPanel } from "@/components/panels/EndpointsPanel";
+import { ChainsPanel } from "@/components/panels/ChainsPanel";
+import { BansPanel } from "@/components/panels/BansPanel";
+import { ConsolePanel } from "@/components/panels/ConsolePanel";
+import { HandoffPanel } from "@/components/panels/HandoffPanel";
+import { useGateway } from "@/lib/store";
+import { useNow } from "@/lib/use-now";
+import { TABS, type TabKey } from "@/lib/site";
+import { btnGhost, btnPrimary } from "@/components/ui-kit";
 
 export const Route = createFileRoute("/")({
-  component: Index,
+  component: IndexPage,
 });
 
-// IMPORTANT: 这是空白占位页,必须整体替换为用户真正的首页。
-// 多页面站点(About / Services / Contact 等)请在 src/routes/ 下分别新建文件
-// (about.tsx / services.tsx / contact.tsx),不要把所有页面塞进本文件。
-
-const LOADING_TIPS: { Icon: LucideIcon; text: string }[] = [
-  { Icon: ImagePlus, text: "可以上传图片复刻" },
-  { Icon: Sparkles, text: "不知道怎么写提示词?点一下'润色'" },
-  { Icon: MousePointerClick, text: "点击'编辑'——可视化选中修改" },
-  { Icon: FileUp, text: "可以上传文件,AI 自动解析" },
-  { Icon: Bot, text: "复杂任务改不好,试试 Agent 模式" },
-];
-
-const ROW_H = 36;
-const VISIBLE_ROWS = 3;
-const PLAYFUL_CAT_IMAGE_URL =
-  "https://img.alicdn.com/imgextra/i4/O1CN018N1JQc1lXjjIBL6wa_!!6000000004829-1-tps-1000-1000.gif";
-
-function PlaceholderIndex() {
-  return (
-    <div
-      data-meoo-blank-placeholder="REMOVE_THIS"
-      className="min-h-screen w-full overflow-hidden flex flex-col items-center justify-center gap-3 bg-card/95 dark:bg-card/90 backdrop-blur-[1px]"
-    >
-      <img
-        src={PLAYFUL_CAT_IMAGE_URL}
-        alt="加载中"
-        className="w-[160px] h-[160px] object-contain"
-      />
-      <style>{`
-        @keyframes loading-tips-scroll {
-          from { transform: translateY(0); }
-          to { transform: translateY(-${LOADING_TIPS.length * ROW_H}px); }
-        }
-      `}</style>
-      <div
-        className="relative w-full max-w-[341px] overflow-hidden"
-        style={{
-          height: VISIBLE_ROWS * ROW_H,
-          WebkitMaskImage:
-            "linear-gradient(to bottom, transparent 0%, black 40%, black 60%, transparent 100%)",
-          maskImage:
-            "linear-gradient(to bottom, transparent 0%, black 40%, black 60%, transparent 100%)",
-        }}
-      >
-        <div
-          style={{
-            animation: `loading-tips-scroll ${LOADING_TIPS.length * 2.2}s linear infinite`,
-            willChange: "transform",
-          }}
-        >
-          {[...LOADING_TIPS, ...LOADING_TIPS].map((tip, idx) => (
-            <div
-              key={idx}
-              className="flex items-center justify-center text-muted-foreground"
-              style={{ height: ROW_H }}
-            >
-              <tip.Icon className="shrink-0" size={14} strokeWidth={2} aria-hidden />
-              <p
-                className="max-w-full truncate whitespace-nowrap text-center text-[14px] leading-none ml-2"
-                title={tip.text}
-              >
-                {tip.text}
-              </p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
+function initialTab(): TabKey {
+  if (typeof window === "undefined") return "overview";
+  const param = new URLSearchParams(window.location.search).get("tab");
+  return TABS.some((t) => t.key === param) ? (param as TabKey) : "overview";
 }
 
-function Index() {
-  return <PlaceholderIndex />;
+function IndexPage() {
+  const [tab, setTab] = useState<TabKey>(initialTab);
+  const [demo, setDemo] = useState(false);
+  const { state, update, resetDemo } = useGateway();
+  const now = useNow(1000);
+
+  const meta = TABS.find((t) => t.key === tab) ?? TABS[0]!;
+
+  const stats = useMemo(() => {
+    const activeBans = state.bans.filter((b) => b.until > now).length;
+    const keys = state.endpoints.reduce((sum, ep) => sum + ep.keys.length, 0);
+    return { activeBans, chains: state.chains.length, endpoints: state.endpoints.length, keys, calls: state.logs.length };
+  }, [state, now]);
+
+  return (
+    <AppShell
+      active={tab}
+      onChange={setTab}
+      stats={stats}
+      demo={demo}
+      onToggleDemo={() => setDemo((v) => !v)}
+    >
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <div className="font-mono text-[10px] uppercase tracking-[0.28em] text-lime/70">{meta.key}</div>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-fog sm:text-[28px]">{meta.label}</h1>
+          <p className="mt-1 text-xs text-dim">{meta.hint}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white/[0.03] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-dim">
+            <Sparkles className="size-3 text-lime/70" />
+            {demo ? "demo 演练" : "live 调用"}
+          </span>
+          <button type="button" className={btnGhost} onClick={() => resetDemo()}>
+            <RotateCcw className="size-3.5" />
+            重置演示数据
+          </button>
+          {tab !== "console" && (
+            <button type="button" className={btnPrimary} onClick={() => setTab("console")}>
+              <Play className="size-3.5" />
+              跑一次演练
+            </button>
+          )}
+        </div>
+      </div>
+
+      {tab === "overview" && <OverviewPanel state={state} demo={demo} onGoto={setTab} />}
+      {tab === "endpoints" && <EndpointsPanel state={state} update={update} />}
+      {tab === "chains" && <ChainsPanel state={state} update={update} />}
+      {tab === "bans" && <BansPanel state={state} update={update} />}
+      {tab === "console" && <ConsolePanel state={state} update={update} demo={demo} />}
+      {tab === "handoff" && <HandoffPanel state={state} update={update} />}
+    </AppShell>
+  );
 }
