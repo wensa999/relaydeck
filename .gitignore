@@ -125,3 +125,7 @@ tmp/
 /core
 /.core.hmbtNy
 /.core.dump
+
+# 平台工具缓存与技能文件（不属于项目代码，不进入仓库）
+skills/
+.websearch/
